@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pass Plan</title><link rel="icon" href="favicon.png">
+<style>
+:root{--bg:#f6f5f1;--panel:#fff;--ink:#16181d;--muted:#5d636e;--line:#e3e1da;--accent:#1f6f5c;--accent-ink:#fff;--warn:#9a5b00;--warn-bg:#fff4df;--bad:#a3302a;--good:#1f6f5c;--chip:#eef3f1}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1113;--panel:#171a1d;--ink:#eceae5;--muted:#9aa0a8;--line:#2a2e33;--accent:#4fbf9f;--accent-ink:#0f1113;--warn:#f0b55a;--warn-bg:#2a2214;--bad:#ef7d74;--good:#4fbf9f;--chip:#1d2622}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 80px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:26px;margin:0;letter-spacing:-.02em}h1 small{font-size:14px;color:var(--muted);font-weight:500;margin-left:6px}
+h2{font-size:18px;margin:0 0 10px}
+.tag{font-size:13px;color:var(--muted)}
+.badge{display:inline-block;font-size:12px;background:var(--chip);color:var(--accent);padding:3px 9px;border-radius:999px;font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:34px 16px;text-align:center;cursor:pointer}
+.drop.on{border-color:var(--accent)}
+.drop strong{display:block;font-size:17px;margin-bottom:4px}
+button,select{font:inherit;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 12px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.stat b{display:block;font-size:20px}.stat span{font-size:12px;color:var(--muted)}
+.big{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+.neg{color:var(--bad)}.pos{color:var(--good)}
+.muted{color:var(--muted);font-size:13px}
+.lock{border-top:1px solid var(--line);margin-top:24px;padding-top:6px}
+.proto{font-size:12px;color:var(--warn)}
+.bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden;display:flex;margin-top:10px}.bar i{display:block;height:100%}
+ol li{margin:4px 0}
+a{color:var(--accent)}
+.hidden{display:none}
+.guide dt{font-weight:600;margin-top:10px}.guide dd{margin:4px 0 0 0}.guide summary{cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Pass Plan</h1>
+    <span class="badge" title="This page makes no network requests. Turn off your wifi and it still works.">Runs in your browser · nothing uploaded</span>
+  </header>
+  <p class="tag">See which of your own trading days blow prop evals, and the daily stop and size that would have passed them.</p>
+
+  <div class="panel">
+    <div class="drop" id="drop" tabindex="0">
+      <strong>Drop your trade export here, or click to choose a file</strong>
+      <span class="muted">Tradovate Performance CSV, NinjaTrader trades, TradingView order history, Hyperliquid trade history, or any CSV with a date and a P&amp;L column</span>
+      <input type="file" id="file" accept=".csv,text/csv" class="hidden">
+    </div>
+    <div id="mapper" class="hidden" style="margin-top:12px">
+      <p class="muted">We didn't recognize this format. Pick the columns:</p>
+      <div class="row"><label>Close time <select id="mapTime"></select></label><label>P&amp;L ($) <select id="mapPnl"></select></label><button class="primary" id="mapGo">Use these</button></div>
+    </div>
+    <div id="notes" class="muted" style="margin-top:8px"></div>
+    <details class="guide" style="margin-top:12px">
+      <summary><b>How to export your trades</b> <span class="muted">(about a minute; menu names can differ by version)</span></summary>
+      <p class="muted">Slippage needs an <b>orders</b> export (it has your stop price next to your fill). A trades-only export still gives blow-up days, odds, stop and size.</p>
+      <dl>
+        <dt>Tradovate (also Apex/MFFU/Lucid accounts on Tradovate)</dt>
+        <dd>Open <b>Reports</b> → <b>Orders</b> tab → pick the dates → <b>Go</b> → download <b>CSV</b>. Best file: has stop and fill prices, so slippage works. Commissions aren't in it; to include fees, also try the <b>Performance</b> tab CSV (trade P&amp;L, no slippage). Times are in your account's timezone.</dd>
+        <dt>TopstepX</dt>
+        <dd>Bottom panel → <b>Trades</b> tab → <b>Export</b> → choose dates → <b>Export</b>. Desktop web. If the columns aren't recognized, pick the time and P&amp;L columns when asked. (Slippage from TopstepX's Orders export isn't supported yet.) <a href="https://intercom.help/topstep-llc/en/articles/9424086-exporting-trades-on-topstepx" target="_blank" rel="noopener">Topstep's guide</a>.</dd>
+        <dt>NinjaTrader 8 (desktop)</dt>
+        <dd>Control Center → <b>New</b> → <b>Trade Performance</b> → set dates → <b>Generate</b> → switch to <b>Trades</b> → right-click → <b>Export</b> → save as <b>CSV</b> (not Excel). P&amp;L and commission; no slippage.</dd>
+        <dt>Rithmic R|Trader Pro (Apex and other Rithmic firms)</dt>
+        <dd>Open <b>Order History</b> (or <b>Recent Orders</b>) → pick the account and dates → export to CSV. If you trade several accounts on one login, export one account at a time. If the columns aren't recognized, Pass Plan asks you to pick the time and P&amp;L columns.</dd>
+        <dt>TradingView (paper trading or a connected broker)</dt>
+        <dd>Open a chart → bottom panel <b>Paper Trading</b> (or your broker) → <b>Order History</b> tab → three dots → turn on Type, Stop price, Fill price, Commission, Closing time → TradingView menu → <b>Export data</b> → <b>Order History</b> → <b>Export</b>. Slippage works.</dd>
+        <dt>Hyperliquid</dt>
+        <dd>app.hyperliquid.xyz → connect wallet → <b>Portfolio</b> → <b>Trade History</b> → date range (or All Time) → <b>Export as CSV</b>. Has realized P&amp;L and fees. It does <b>not</b> include the price you ordered at, so slippage can't be measured (fees are counted). Funding is a separate export and isn't included.</dd>
+        <dt>Vest</dt>
+        <dd>In Vest, select the account → <b>Positions History</b> → <b>Export CSV</b>. One account per file. If the columns aren't recognized, pick the close-time and P&amp;L columns when asked. No slippage (no order prices).</dd>
+      </dl>
+      <p class="muted">Your file never leaves this page. Steps checked 2026-11-30 from Topstep's help center and platform/journal guides; tell us if a menu has moved.</p>
+    </details>
+  </div>
+
+  <div id="out" class="hidden">
+    <div class="panel">
+      <h2>Your trading, by day</h2>
+      <div class="grid" id="stats"></div>
+      <div id="sampleWarn"></div>
+    </div>
+
+    <div class="panel">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Free check: your odds at one firm</h2>
+        <select id="firm"></select></div>
+      <div class="row" style="margin-top:14px;align-items:flex-end">
+        <div><div class="big" id="passPct">–</div><div class="muted">chance to pass, trading the way you did</div></div>
+        <div class="muted" id="range"></div>
+      </div>
+      <div class="bar" id="bar"></div>
+      <p class="muted" id="firmMeta"></p>
+    </div>
+
+    <div class="panel">
+      <h2>Free: the days that would have blown your account</h2>
+      <p class="muted" id="badIntro"></p>
+      <table id="badTable"></table>
+    </div>
+
+    <div class="panel">
+      <h2>Free: what slippage and fees cost you</h2>
+      <p id="execHeadline"></p>
+      <p class="muted" id="execNote"></p>
+    </div>
+
+    <div class="lock">
+      <p class="proto">Prototype: the Pass Plan sections below are unlocked for testing. At launch they're the $8 one-time Pass Plan report.</p>
+      <div class="panel">
+        <h2>Execution: what your fills cost your pass odds</h2>
+        <p id="execOdds"></p>
+        <table id="execTable"></table>
+      </div>
+      <div class="panel">
+        <h2>Your daily stop</h2>
+        <p id="stopHeadline"></p>
+        <table id="stopTable"></table>
+      </div>
+      <div class="panel">
+        <h2>Your size</h2>
+        <p class="muted">Same trades, scaled up or down (e.g. fewer contracts).</p>
+        <table id="sizeTable"></table>
+      </div>
+      <div class="panel">
+        <h2>Every firm, ranked for your trading</h2>
+        <p class="muted">Using your stop and size from above. No firm pays to be ranked; there are no affiliate links on this page.</p>
+        <table id="firmTable"></table>
+      </div>
+      <div class="panel">
+        <h2>Your stop, set up right</h2>
+        <p>Your number: <b id="setupNum"></b> daily loss limit.</p>
+        <ol>
+          <li><b>Tradovate:</b> open the account/equity panel, then risk settings, and set the <i>Day Loss Limit</i> to your number. Tradovate then blocks new entries for the rest of the day when you hit it.</li>
+          <li><b>Crypto perps (Propr, CFT, Vest):</b> these platforms have no personal day-loss lockout we can confirm. Write your number down, set a hard stop on every position so one trade can't pass it, and stop for the day when you hit it.</li>
+          <li><b>NinjaTrader:</b> set a daily loss limit in the account's risk settings (menu names vary by version), or use your broker's risk desk.</li>
+          <li><b>Prop accounts:</b> many firms manage risk settings on their accounts. Check what yours lets you change; if it doesn't, set the limit on a personal sim and trade the eval to the same number.</li>
+        </ol>
+        <p class="muted">Menu names change between platform versions: check them in your own platform. A platform lockout only enforces a dollar loss limit; it won't stop you after N losing trades.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel muted">
+    <h2>How this works</h2>
+    <p>Your trades are grouped into trading days (after 6pm counts as the next day, like futures). Each simulated eval draws your real days at random, keeping each day's trades in order, and applies the firm's rules after every trade: profit target, max loss (end-of-day trailing, intraday trailing or static, and where it stops trailing), daily loss limit, consistency rule, minimum days, and your personal stop. 2,000 simulated evals per answer, capped at 60 trading days. The range re-draws your own set of days 25 times to show how much the answer depends on which days you happened to trade.</p>
+    <p>Firm rules are typed in from each firm's own page, with the date checked; firms change terms often, so confirm before you buy. Intraday trailing is checked trade by trade, not tick by tick, so real accounts can breach slightly sooner.</p>
+    <p><b>Hypothetical results.</b> These are simulations of your past trades, not a prediction of future results and not trading advice. Past results do not guarantee future performance.</p>
+  </div>
+</div>
+<script src="firms.js"></script>
+<script src="engine.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const usd = (x) => (x < 0 ? "-" : "") + "$" + Math.abs(x).toLocaleString(undefined, { maximumFractionDigits: 0 });
+  const pct = (x) => Math.round(x * 100) + "%";
+  let days = [], trades = [], parsed = null, fmt = null, state = { stop: null, scale: 1 };
+
+  [["futures", "Futures (50K)"], ["perps", "Crypto perps (10K)"]].forEach(([k, label]) => {
+    const g = document.createElement("optgroup"); g.label = label;
+    FIRMS.forEach((f, i) => { if ((f.kind || "futures") === k) g.appendChild(new Option(f.name, i)); });
+    $("firm").appendChild(g);
+  });
+  // Futures days roll at 6pm local; crypto firms reset at 00:00 UTC.
+  const daysFor = (f) => PassPlan.toDays(trades, f.reset);
+  $("firm").value = 0;
+
+  const drop = $("drop");
+  drop.onclick = () => $("file").click();
+  drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") $("file").click(); };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("on"); };
+  drop.ondragleave = () => drop.classList.remove("on");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("on"); if (e.dataTransfer.files[0]) read(e.dataTransfer.files[0]); };
+  $("file").onchange = (e) => e.target.files[0] && read(e.target.files[0]);
+
+  function read(file) {
+    const r = new FileReader();
+    r.onload = () => { parsed = PassPlan.parseCSV(r.result); load(); };
+    r.readAsText(file);
+  }
+
+  function load(mapping) {
+    const res = PassPlan.toTrades(parsed, mapping);
+    if (res.needsMapping) {
+      ["mapTime", "mapPnl"].forEach(id => { $(id).innerHTML = ""; parsed.headers.forEach(h => $(id).add(new Option(h, h))); });
+      $("mapper").classList.remove("hidden");
+      return;
+    }
+    $("mapper").classList.add("hidden");
+    $("notes").textContent = `Read as: ${res.format}. ${res.trades.length} trades. ${res.notes.join(" ")}`;
+    if (!res.trades.length) return;
+    trades = res.trades; fmt = res.format;
+    if (res.format === "hyperliquid") { const i = FIRMS.findIndex(f => f.kind === "perps"); if (i >= 0) $("firm").value = i; }
+    days = daysFor(FIRMS[$("firm").value]);
+    const s = PassPlan.summary(res.trades, days);
+    $("stats").innerHTML = [
+      ["Trades", s.trades], ["Trading days", s.days], ["Win rate", pct(s.winRate)], ["Net", usd(s.net)],
+      ["Avg day", usd(s.avgDay)], ["Green days", `${s.greenDays}/${s.days}`], ["Best day", usd(s.bestDay)], ["Worst day", usd(s.worstDay)],
+    ].map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
+    $("sampleWarn").innerHTML = s.sample === "ok" ? "" :
+      `<div class="warn">${s.sample === "too small" ? "Only " + s.days + " trading days: too few to trust a single number. Read the range, not the headline." : s.days + " trading days: a thin sample. The range below matters more than the headline."}</div>`;
+    $("out").classList.remove("hidden");
+    setTimeout(runAll, 20);
+  }
+  $("mapGo").onclick = () => load({ time: $("mapTime").value, pnl: $("mapPnl").value });
+  $("firm").onchange = () => setTimeout(runAll, 10);
+
+  function runAll() {
+    const firm = FIRMS[$("firm").value];
+    days = daysFor(firm);
+    const kind = firm.kind || "futures";
+    // Free: odds at this firm, trading exactly as they did
+    const base = PassPlan.simulate(days, firm, { runs: 2000 });
+    const rg = PassPlan.passRange(days, firm, {});
+    $("passPct").textContent = pct(base.pass);
+    $("range").innerHTML = `Likely range: <b>${pct(rg.low)}–${pct(rg.high)}</b><br>Fail ${pct(base.fail)} · Not done in 60 days ${pct(base.unfinished)}` +
+      (base.medianDays ? `<br>Median ${base.medianDays} trading days to pass` : "");
+    $("bar").innerHTML = `<i style="width:${base.pass * 100}%;background:var(--good)"></i><i style="width:${base.fail * 100}%;background:var(--bad)"></i><i style="width:${base.unfinished * 100}%;background:var(--muted)"></i>`;
+    $("firmMeta").innerHTML = `${firm.name}: $${firm.target.toLocaleString()} target, $${firm.maxLoss.toLocaleString()} max loss (${firm.dd === "eod" ? "end-of-day trailing" : firm.dd === "intraday" ? "intraday trailing" : "static"}${firm.lockAt ? ", stops trailing at the starting balance" : ""})` +
+      `${firm.dll ? ", $" + firm.dll.toLocaleString() + " daily limit" : ""}${firm.dllPct ? ", " + firm.dllPct * 100 + "% daily limit of start-of-day balance (breach fails), resets 00:00 UTC" : ""}${firm.fee ? ", $" + firm.fee + " fee" : ""}${firm.consistency ? ", " + firm.consistency * 100 + "% consistency" : ""}${firm.minDays > 1 ? ", " + firm.minDays + " min days" : ""}. ` +
+      `<a href="${firm.source}" target="_blank" rel="noopener">Source</a>, checked ${firm.checked}.${firm.note ? " " + firm.note : ""}` +
+      (kind === "perps" ? ` <b>Perps firms count open (unrealized) losses toward the limits; your export only shows closed P&amp;L, so treat these odds as a ceiling.</b>` : "");
+
+    // Paid: personal stop
+    const bs = PassPlan.bestStop(days, firm, { runs: 1500 });
+    state.stop = bs ? bs.best.stop : null;
+    const noStop = bs ? bs.rows[0] : base;
+    $("stopHeadline").innerHTML = !bs ? "You have no losing days in this file." :
+      state.stop == null ? `No daily stop helped your odds at ${firm.name}: your losing days are already small. Keep the firm's limit.` :
+      `A <b>${usd(state.stop)}</b> daily stop takes you from <b>${pct(noStop.pass)}</b> to <b>${pct(bs.best.pass)}</b> pass at ${firm.name} (fail ${pct(noStop.fail)} → ${pct(bs.best.fail)}).`;
+    $("stopTable").innerHTML = "<tr><th>Daily stop</th><th class=n>Pass</th><th class=n>Fail</th><th class=n>Median days</th></tr>" +
+      (bs ? bs.rows.map(r => `<tr${r.stop === state.stop ? ' style="font-weight:700"' : ""}><td>${r.stop == null ? "none" : usd(r.stop)}</td><td class=n>${pct(r.pass)}</td><td class=n>${pct(r.fail)}</td><td class=n>${r.medianDays ?? "–"}</td></tr>`).join("") : "");
+    $("setupNum").textContent = state.stop == null ? "your firm's own limit" : usd(state.stop);
+
+    // Bad days
+    const bad = PassPlan.badDays(days, firm, state.stop);
+    $("badIntro").textContent = bad.length ? `${bad.length} of your ${days.length} days lost more than ${firm.dll || firm.dllPct ? "the firm's daily limit or " : ""}30% of the max loss in one session. These are the days that end evals.` : "None of your days lost 30% of the max loss in a single session.";
+    $("badTable").innerHTML = bad.length ? "<tr><th>Day</th><th class=n>Trades</th><th class=n>Day result</th><th class=n>Worst point</th><th class=n>With your stop</th></tr>" +
+      bad.slice(0, 12).map(b => `<tr><td>${b.date}</td><td class=n>${b.trades}</td><td class="n neg">${usd(b.total)}</td><td class="n neg">${usd(b.worstPoint)}</td><td class=n>${b.withStop == null ? "–" : usd(b.withStop) + (b.stoppedAfterTrade ? ` <span class=muted>(after trade ${b.stoppedAfterTrade})</span>` : "")}</td></tr>`).join("") : "";
+
+    // Size
+    const sc = PassPlan.bestScale(days, firm, { runs: 1000, stop: state.stop });
+    state.scale = sc.best.scale;
+    $("sizeTable").innerHTML = "<tr><th>Size vs. yours</th><th class=n>Pass</th><th class=n>Fail</th><th class=n>Median days</th></tr>" +
+      sc.rows.map(r => `<tr${r.scale === state.scale ? ' style="font-weight:700"' : ""}><td>${r.scale}×</td><td class=n>${pct(r.pass)}</td><td class=n>${pct(r.fail)}</td><td class=n>${r.medianDays ?? "–"}</td></tr>`).join("");
+
+    // Execution cost (slippage measured only where the export has order prices)
+    const ex = PassPlan.execution(parsed, fmt), n = trades.length || 1, cost = ex.slip + ex.fees;
+    $("execHeadline").innerHTML = cost > 0 ?
+      `Slippage ${usd(ex.slip)}${ex.measured ? ` on ${ex.measured} stop fills` : ""} + fees ${usd(ex.fees)} = <b>${usd(cost)}</b>, about <b>${usd(cost / n)}</b> a trade. That's <b>${Math.round(cost / firm.maxLoss * 100)}%</b> of ${firm.name}'s ${usd(firm.maxLoss)} max loss.` :
+      (ex.supported ? `No slippage or fees found on ${ex.measured} measured stop fills.` : "No execution costs in this export.");
+    $("execNote").textContent = (ex.why ? ex.why + " " : "") + (ex.unmeasured ? `${ex.unmeasured} market orders have no reference price, so their slippage isn't counted: the real number is likely higher.` : "");
+    if (cost > 0) {
+      const add = cost / n, clean = PassPlan.toDays(trades.map(t => ({ ...t, pnl: t.pnl + add })), firm.reset);
+      const withCost = PassPlan.simulate(days, firm, { runs: 1500 }), noCost = PassPlan.simulate(clean, firm, { runs: 1500 });
+      $("execOdds").innerHTML = `At ${firm.name}: <b>${pct(withCost.pass)}</b> pass as you traded vs <b>${pct(noCost.pass)}</b> with perfect fills and no fees. Execution costs you <b>${Math.round((noCost.pass - withCost.pass) * 100)} points</b> of pass odds.`;
+    } else $("execOdds").textContent = "Nothing measurable to price in for this export.";
+    $("execTable").innerHTML = ex.rows.length ? "<tr><th>Worst fills</th><th>Contract</th><th class=n>Points</th><th class=n>Cost</th></tr>" +
+      ex.rows.slice(0, 10).map(r => `<tr><td>${r.time || ""}</td><td>${r.symbol}</td><td class=n>${r.pts.toFixed(2)}</td><td class="n neg">${usd(r.usd)}</td></tr>`).join("") : "";
+
+    // All firms
+    const rows = FIRMS.filter(f => (f.kind || "futures") === kind).map(f => ({ f, ...PassPlan.simulate(daysFor(f), f, { runs: 1000, stop: state.stop, scale: state.scale }) })).sort((a, b) => b.pass - a.pass);
+    $("firmTable").innerHTML = "<tr><th>Firm</th><th class=n>Pass</th><th class=n>Fail</th><th class=n>Median days</th><th>Rules checked</th></tr>" +
+      rows.map(r => `<tr><td>${r.f.name}</td><td class=n>${pct(r.pass)}</td><td class=n>${pct(r.fail)}</td><td class=n>${r.medianDays ?? "–"}</td><td><a href="${r.f.source}" target="_blank" rel="noopener">${r.f.checked}</a></td></tr>`).join("");
+  }
+})();
+</script>
+</body>
+</html>
