@@ -205,7 +205,7 @@ a{color:var(--accent)}
       ["Avg day", usd(s.avgDay)], ["Green days", `${s.greenDays}/${s.days}`], ["Best day", usd(s.bestDay)], ["Worst day", usd(s.worstDay)],
     ].map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
     $("sampleWarn").innerHTML = s.sample === "ok" ? "" :
-      `<div class="warn">${s.sample === "too small" ? "Only " + s.days + " trading days: too few to trust a single number. Read the range, not the headline." : s.days + " trading days: a thin sample. The range below matters more than the headline."}</div>`;
+      `<div class="warn">${s.sample === "too small" ? s.days + " trading days so far. Your blow-up days and what slippage and fees cost you (below) are real right now. The pass odds are an early read: they firm up around 20 trading days, so trust the range more than the single number." : s.days + " trading days: a decent start. Blow-up days and costs are solid; for the odds, the range matters more than the headline."}</div>`;
     $("out").classList.remove("hidden");
     setTimeout(runAll, 20);
   }

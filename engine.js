@@ -61,6 +61,8 @@
     if (has(headers, ["Profit"]) && has(headers, ["Exit time"])) return "ninjatrader";
     if (has(headers, ["Fill price"]) && has(headers, ["Side"]) && has(headers, ["Status"])) return "fills";
     if (has(headers, ["Avg Fill Price"]) && has(headers, ["B/S"]) && has(headers, ["Status"])) return "fills"; // Tradovate Orders export
+    if (has(headers, ["Avg Fill Price"]) && has(headers, ["Buy/Sell"])) return "fills"; // Rithmic R|Trader order history (layout from public guides; unverified)
+    if (has(headers, ["PnL"]) && has(headers, ["ExitedAt"])) return "topstepx"; // TopstepX Trades export (layout from public guides; unverified)
     return "generic";
   }
 
@@ -91,10 +93,19 @@
         else pending[coin] = (pending[coin] || 0) + fee;
       }
       notes.push("Hyperliquid: closing fills are the trades; opening and closing fees subtracted. Funding payments are not in this export and are not included.");
+    } else if (fmt === "topstepx") {
+      const p = col(h, "PnL"), x = col(h, "ExitedAt"), f = col(h, "Fees"), c = col(h, "Commissions"), sym = col(h, "ContractName");
+      for (const r of parsed.rows) trades.push({ time: parseTime(r[x]), pnl: money(r[p]) - (f ? Math.abs(money(r[f]) || 0) : 0) - (c ? Math.abs(money(r[c]) || 0) : 0), symbol: sym ? r[sym] : "" });
+      notes.push("TopstepX trades: fees subtracted from each trade's P&L.");
     } else if (fmt === "fills") {
       trades = pairFills(parsed, notes);
     } else {
-      const tcol = mapping && mapping.time, pcol = mapping && mapping.pnl;
+      let tcol = mapping && mapping.time, pcol = mapping && mapping.pnl;
+      if (!mapping) { // try to guess: exactly one obvious P&L column and a close/exit time column
+        const pn = h.filter(x => /^(net\s*)?(realized\s*)?(p&?l|pnl|profit|closed\s*pnl)(\s*\(.*\))?$/i.test(x.trim()));
+        const tm = h.find(x => /(exit|close|closed|closing)[\s_]*(time|date|at)?/i.test(x)) || h.find(x => /time|date/i.test(x));
+        if (pn.length === 1 && tm) { pcol = pn[0]; tcol = tm; notes.push(`Columns guessed: time = "${tm}", P&L = "${pn[0]}". If that's wrong, the numbers will look off.`); }
+      }
       if (!tcol || !pcol) return { trades: [], format: "generic", needsMapping: true, headers: h, notes };
       for (const r of parsed.rows) trades.push({ time: parseTime(r[tcol]), pnl: money(r[pcol]), symbol: "" });
     }
@@ -107,12 +118,12 @@
   // FIFO-pair filled orders into round trips (for exports that list fills, not trades).
   function pairFills(parsed, notes) {
     const h = parsed.headers;
-    const S = col(h, "Symbol") || col(h, "Contract"), side = col(h, "Side") || col(h, "B/S"),
-      qty = col(h, "Filled Qty") || col(h, "Quantity") || col(h, "Qty"),
+    const S = col(h, "Symbol") || col(h, "Contract"), side = col(h, "Side") || col(h, "B/S") || col(h, "Buy/Sell"),
+      qty = col(h, "Filled Qty") || col(h, "Qty Filled") || col(h, "Quantity") || col(h, "Qty"),
       px = col(h, "Fill price") || col(h, "Avg Fill Price"), st = col(h, "Status"),
-      tm = col(h, "Closing time") || col(h, "Fill Time") || col(h, "Timestamp") || col(h, "Time"),
+      tm = col(h, "Closing time") || col(h, "Fill Time") || col(h, "Timestamp") || col(h, "Time") || h.find(x => /^update time/i.test(x)),
       com = col(h, "Commission");
-    const fills = parsed.rows.filter(r => /fill/i.test(r[st] || ""))
+    const fills = parsed.rows.filter(r => !st || /fill|complete/i.test(r[st] || ""))
       .map(r => ({ sym: r[S], buy: /buy|^\s*b\s*$/i.test(r[side] || ""), q: parseFloat(r[qty]) || 0, p: parseFloat(r[px]), t: parseTime(r[tm]), c: Math.abs(money(r[com]) || 0) }))
       .filter(f => f.q > 0 && !isNaN(f.p) && f.t).sort((a, b) => a.t - b.t);
     const open = {}, out = [], unknown = new Set();
@@ -270,16 +281,16 @@
       return out;
     }
     if (!isFills && !isTvOrders) { out.supported = false; out.why = "This export has no order prices. For slippage, export your order history (TradingView: order history; Tradovate: Orders tab)."; return out; }
-    const S = col(h, "Symbol") || col(h, "Contract"), side = col(h, "Side") || col(h, "B/S"), type = col(h, "Type"),
+    const S = col(h, "Symbol") || col(h, "Contract"), side = col(h, "Side") || col(h, "B/S") || col(h, "Buy/Sell"), type = col(h, "Type") || col(h, "Order Type"),
       stopC = col(h, "Stop price") || col(h, "Stop Price"), fillC = col(h, "Fill price") || col(h, "Avg Fill Price"),
-      qtyC = col(h, "Quantity") || col(h, "Filled Qty"), st = col(h, "Status"), com = col(h, "Commission"),
+      qtyC = col(h, "Filled Qty") || col(h, "Qty Filled") || col(h, "Quantity"), st = col(h, "Status"), com = col(h, "Commission"),
       tm = col(h, "Closing time") || col(h, "Fill Time") || col(h, "Timestamp");
     for (const r of parsed.rows) {
-      if (st && !/fill/i.test(r[st] || "")) continue;
+      if (st && !/fill|complete/i.test(r[st] || "")) continue;
       const pv = pointValue(r[S]); if (com) out.fees += Math.abs(money(r[com]) || 0);
       const ty = (r[type] || "").toLowerCase(), q = parseFloat(r[qtyC]) || 0, fill = parseFloat(r[fillC]), stop = parseFloat(r[stopC]);
       if (/stop/.test(ty) && !isNaN(stop) && !isNaN(fill) && pv != null && q > 0) {
-        const buy = /buy|^b$/i.test(r[side] || "");
+        const buy = /buy|^\s*b\s*$/i.test(r[side] || "");
         const pts = buy ? fill - stop : stop - fill;            // positive = you got a worse price than your stop
         const usd = Math.max(0, pts) * pv * q;
         out.measured++; out.slip += usd; out.worst = Math.max(out.worst, usd);
